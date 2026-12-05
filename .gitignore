@@ -26,6 +26,9 @@ Thumbs.db
 .history/
 .sf/
 
+# Local Supabase CLI state
+supabase/.temp/
+
 # Environment files and secrets
 .env
 .env.*
