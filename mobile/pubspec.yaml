@@ -1,0 +1,24 @@
+name: pixelbridge_mobile
+description: PixelBridge for Android
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.2.3
+  logging: ^1.2.0
+  battery_plus: ^6.0.2
+  device_info_plus: ^10.1.0
+  mobile_scanner: ^5.1.1
+  flutter_local_notifications: ^17.2.1
+  bluetooth_low_energy: ^6.2.1
+  cryptography: ^2.7.0
+  crypto: ^3.0.8
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+flutter:
+  uses-material-design: true

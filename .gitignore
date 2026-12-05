@@ -1,0 +1,32 @@
+# Workspace-local SDKs
+.tools/
+
+# Flutter and Dart
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+**/build/
+**/coverage/
+
+# Local Android configuration and signing material
+**/android/local.properties
+**/android/key.properties
+**/*.jks
+**/*.keystore
+
+# IDE and operating-system files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local Salesforce/IDE history metadata
+.history/
+.sf/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
