@@ -304,7 +304,42 @@ class _ScannerState extends State<_Scanner> {
         body: _checkingCamera
             ? const Center(child: CircularProgressIndicator())
             : _cameraReady
-                ? MobileScanner(controller: _controller, onDetect: _onDetect)
+                ? MobileScanner(
+                    controller: _controller,
+                    onDetect: _onDetect,
+                    errorBuilder: (context, error, child) => Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.camera_alt_outlined, size: 56),
+                            const SizedBox(height: 16),
+                            const Text(
+                              'Unable to start the QR scanner',
+                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              '${error.errorCode}: ${error.errorDetails ?? 'The camera preview could not be opened.'}',
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 16),
+                            const Text(
+                              'Use Enter code and paste the full pixelbridge:// pairing link from the Windows app if scanning is unavailable.',
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton(
+                              onPressed: () => Navigator.of(context).pop(),
+                              child: const Text('Back to pairing'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
                 : Center(
                     child: Padding(
                         padding: const EdgeInsets.all(24),
