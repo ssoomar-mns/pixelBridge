@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:logging/logging.dart';
@@ -33,7 +34,9 @@ class ApiClient {
   SharedPreferences get _store => _prefs!;
   String get _uid => user?.id ?? 'local-user';
   bool get isSignedIn => user != null;
-  bool get isTransportConnected => _socket != null;
+  bool _transportReady = false;
+  Completer<void>? _handshake;
+  bool get isTransportConnected => _transportReady;
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
     _pairToken = await _secure.read(key: 'pixelbridge.transport.token');
@@ -82,6 +85,9 @@ class ApiClient {
   Future<void> continueWithLocalIdentity(String name) async =>
       _identity('local@pixelbridge', name);
   Future<void> signOut() async {
+    _transportReady = false;
+    await _socket?.close();
+    _socket = null;
     await _ble.dispose();
     await setOnline(false);
     user = null;
@@ -192,6 +198,8 @@ class ApiClient {
         if (host.isNotEmpty && !candidates.contains(host)) candidates.add(host);
       }
     }
+    _transportReady = false;
+    _handshake = Completer<void>();
     await _socket?.close();
     for (final host in candidates) {
       try {
@@ -203,7 +211,13 @@ class ApiClient {
         _socket!.listen((raw) {
           _messageQueue = _messageQueue
               .then((_) => _handleRawTransportMessage(raw.toString()));
-        }, onDone: () => _socket = null);
+        }, onDone: () {
+          _socket = null;
+          _transportReady = false;
+          if (!(_handshake?.isCompleted ?? true)) {
+            _handshake!.completeError(StateError('PixelBridge connection closed'));
+          }
+        });
         final device =
             _rows('devices').where((r) => r['id'] == deviceId).firstOrNull;
         _send({
@@ -211,8 +225,11 @@ class ApiClient {
           'token': parsed.queryParameters['token'],
           'name': device?['name'] ?? 'Android phone',
           'model': device?['model'] ?? 'Android',
-          'platform': 'android'
+          'platform': 'android',
+          'protocol': 1
         });
+        await _handshake!.future.timeout(const Duration(seconds: 5));
+        _transportReady = true;
         return;
       } catch (error) {
         _log.warning('Wi-Fi connection failed for $host: $error');
@@ -228,8 +245,10 @@ class ApiClient {
         _send({
           'type': 'hello',
           'token': parsed.queryParameters['token'],
-          'platform': 'android'
+          'platform': 'android',
+          'protocol': 1
         });
+        _transportReady = true;
         return;
       }
       throw ApiException(400,
@@ -247,6 +266,14 @@ class ApiClient {
   Future<void> _handleTransportMessage(Map<String, dynamic> message) async {
     try {
       _log.info('Received PC request ${message['type']}');
+      if (message['type'] == 'hello_ack') {
+        if (!(_handshake?.isCompleted ?? true)) _handshake!.complete();
+        return;
+      }
+      if (message['type'] == 'ping') {
+        _send({'type': 'pong', 'at': DateTime.now().toUtc().toIso8601String()});
+        return;
+      }
       if (message['type'] == 'message') {
         final sent = await MethodChannel('pixelbridge/native')
                 .invokeMethod<bool>('sendSms', {
@@ -406,6 +433,23 @@ class ApiClient {
     });
     await _saveRows('notifications', rows);
     _send({'type': 'notification', 'payload': n});
+  }
+
+  Future<void> pushIncomingSms(Map<String, dynamic> sms) async {
+    final address = '${sms['address'] ?? ''}';
+    final body = '${sms['body'] ?? ''}';
+    final date = (sms['date'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch;
+    final rows = _rows('messages');
+    final duplicate = rows.any((row) => '${row['address']}' == address &&
+        '${row['body']}' == body && '${row['date']}' == '$date');
+    if (!duplicate) {
+      rows.add({'address': address, 'body': body, 'date': date, 'type': 1,
+        'threadId': sms['threadId']});
+      await _saveRows('messages', rows);
+    }
+    await pushNotification({'appName': 'Messages', 'title': address,
+      'body': body, 'postedAt': DateTime.fromMillisecondsSinceEpoch(date, isUtc: true).toIso8601String()});
+    await _sendPhoneSnapshot();
   }
 
   Future<void> pushClipboard(String text, {String label = 'Device'}) async {

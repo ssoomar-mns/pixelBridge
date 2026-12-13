@@ -306,10 +306,12 @@ class MainActivity : FlutterActivity() {
             .setStreamHandler(object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, sink: EventChannel.EventSink) {
                     PixelNotificationListener.sink = sink
+                    SmsReceiver.sink = sink
                 }
 
                 override fun onCancel(arguments: Any?) {
                     PixelNotificationListener.sink = null
+                    SmsReceiver.sink = null
                 }
             })
     }

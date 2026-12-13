@@ -677,13 +677,22 @@ class SyncConnection {
   void Function()? onChanged;
   SyncConnection(this.api);
   Future<void> start() async {
+    api.transport.onConnectionChanged = (connected) async {
+      await api.setOnline(connected);
+      onChanged?.call();
+    };
     api.transport.onMessage = (message) async {
       final type = message['type'];
       if (type == 'hello') {
         await api.acceptRemoteDevice(
             message['name'] ?? 'Android phone', message['model'] ?? 'Android');
+        await api.transport.send({'type': 'hello_ack', 'protocol': 1,
+          'serverTime': DateTime.now().toUtc().toIso8601String()});
         api.transport.send({'type': 'request_contacts'});
         api.transport.send({'type': 'request_snapshot'});
+      }
+      if (type == 'ping') {
+        api.transport.send({'type': 'pong', 'at': DateTime.now().toUtc().toIso8601String()});
       }
       if (type == 'contacts') {
         await api.saveRemoteContacts(
@@ -775,6 +784,7 @@ class LocalTransportHost {
   final _hosts = <String>[];
   final clients = <WebSocket>[];
   void Function(Map<String, dynamic>)? onMessage;
+  void Function(bool)? onConnectionChanged;
   void configureToken(String value) {
     _token = value;
     bluetooth.token = value;
@@ -827,10 +837,14 @@ class LocalTransportHost {
       }
       final socket = await WebSocketTransformer.upgrade(request);
       clients.add(socket);
+      onConnectionChanged?.call(true);
       socket.listen((raw) async {
         final m = await SecureChannel.open(raw.toString(), _token!);
         if (m != null) onMessage?.call(m);
-      }, onDone: () => clients.remove(socket));
+      }, onDone: () {
+        clients.remove(socket);
+        onConnectionChanged?.call(clients.isNotEmpty);
+      });
     });
   }
 

@@ -49,6 +49,10 @@ class NativeBridge {
     _events.receiveBroadcastStream().listen((e) async {
       final m = Map<String, dynamic>.from(e as Map);
       try {
+        if (m['kind'] == 'sms') {
+          await api.pushIncomingSms(m);
+          return;
+        }
         await api.pushNotification({
           'appName': m['appName'] ?? m['package'],
           'title': m['title'] ?? '',
